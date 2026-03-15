@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Intern Dashboard Pro - Final Fix</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --main: #ff4757; --dark: #2f3542; --bg: #f1f2f6; }
+        body { font-family: sans-serif; background: var(--bg); margin: 0; padding: 15px; }
+        header { text-align: center; padding: 20px; background: white; border-radius: 15px; margin-bottom: 20px; border-bottom: 5px solid var(--main); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+        .card { background: white; padding: 20px; border-radius: 15px; text-align: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border-bottom: 4px solid #ddd; }
+        .card i { font-size: 30px; color: var(--main); margin-bottom: 8px; }
+        #screen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); z-index: 1000; overflow-y: auto; }
+        .form-box { background: white; margin: 15px; padding: 20px; border-radius: 15px; }
+        .btn-save { background: var(--main); color: white; border: none; padding: 15px; width: 100%; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .step-card { background: white; margin: 15px; padding: 20px; border-radius: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-left: 5px solid var(--main); }
+        .img-box img { width: 100%; border-radius: 10px; margin-top: 10px; display: block; background: #eee; }
+        #loader { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(255,255,255,0.8); z-index: 2000; align-items: center; justify-content: center; }
+    </style>
+</head>
+<body>
+<div id="loader"><b>Syncing...</b></div>
+<header><h2>INTERN DASHBOARD</h2></header>
+
+<div class="grid">
+    <div class="card" onclick="sel('စာရင်းတွက်နည်းများ')"><i class="fas fa-calculator"></i><p>စာရင်းတွက်နည်း</p ></div>
+    <div class="card" onclick="sel('Reply ဖြေနည်းများ')"><i class="fas fa-reply-all"></i><p>Reply ဖြေနည်း</p ></div>
+    <div class="card" onclick="sel('Scan ဖတ်နည်းများ')"><i class="fas fa-qrcode"></i><p>Scan ဖတ်နည်း</p ></div>
+    <div class="card" onclick="sel('ပစ္စည်းစစ်နည်းများ')"><i class="fas fa-box-open"></i><p>ပစ္စည်းစစ်နည်း</p ></div>
+</div>
+<div id="sub-menu"></div>
+
+<div id="screen">
+    <div style="background:white; padding:15px; display:flex; align-items:center; gap:15px; position:sticky; top:0; z-index:100; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
+        <button onclick="closeSc()" style="padding:5px 15px; border-radius:8px; border:1px solid #ddd;">Back</button><h4 id="sc-title" style="margin:0;"></h4>
+    </div>
+    <div class="form-box">
+        <textarea id="inp-t" style="width:100%; height:80px; padding:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;" placeholder="စာသားရိုက်ပါ..."></textarea>
+        <input type="file" id="inp-f" accept="image/*" style="margin-top:15px; width:100%;">
+        <button class="btn-save" onclick="save()">SAVE TO CLOUD</button>
+    </div>
+    <div id="step-list"></div>
+</div>
+
+<script>
+    // မင်းပေးထားတဲ့ URL အသစ်ကို တစ်ခါတည်း ထည့်ပေးထားပါတယ်
+    const scriptURL = 'https://script.google.com/macros/s/AKfycby2iVSNWup4RSBHawbPix_1j1e2hLGSjxclZzkI19ZvH8yfgyH1UMHSpuinqEMnmjWVlw/exec'; 
+    let db = []; let curM = ""; let curS = "";
+
+    function init() {
+        document.getElementById('loader').style.display = 'flex';
+        fetch(scriptURL).then(r => r.json()).then(data => {
+            db = data; renderSub();
+            if(curS) showSteps();
+            document.getElementById('loader').style.display = 'none';
+        }).catch(() => {
+            document.getElementById('loader').style.display = 'none';
+        });
+    }
+
+    function sel(m) { curM = m; renderSub(); }
+    function renderSub() {
+        const menu = document.getElementById('sub-menu'); menu.innerHTML = "";
+        const subs = [...new Set(db.filter(i => i.category && i.category.startsWith(curM + "|")).map(i => i.category.split("|")[1]))];
+        subs.forEach(s => {
+            const d = document.createElement('div'); d.innerText = s;
+            d.style = "background:white; padding:18px; margin-bottom:10px; border-radius:15px; cursor:pointer; font-weight:bold; box-shadow:0 2px 5px rgba(0,0,0,0.05);";
+            d.onclick = () => openSc(s); menu.appendChild(d);
+        });
+        const add = document.createElement('button'); add.innerText = "+ အသစ်ထည့်ရန်"; add.className = 'btn-save';
+        add.onclick = () => { let n = prompt("အမည်:"); if(n) openSc(n); };
+        menu.appendChild(add);
+    }
+
+    function openSc(s) { curS = s; document.getElementById('screen').style.display = 'block'; document.getElementById('sc-title').innerText = s; showSteps(); }
+    function closeSc() { document.getElementById('screen').style.display = 'none'; }
+
+    function save() {
+        const t = document.getElementById('inp-t').value;
+        const f = document.getElementById('inp-f').files[0];
+        document.getElementById('loader').style.display = 'flex';
+        if(f) {
+            const r = new FileReader();
+            r.onload = (e) => send(curM + "|" + curS, t, e.target.result);
+            r.readAsDataURL(f);
+        } else send(curM + "|" + curS, t, "");
+    }
+
+    function send(c, t, i) {
+        fetch(scriptURL, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ category: c, text: t, img: i }) })
+        .then(() => { 
+            document.getElementById('inp-t').value = ""; document.getElementById('inp-f').value = "";
+            setTimeout(init, 3000); 
+        });
+    }
+
+    function showSteps() {
+        const area = document.getElementById('step-list'); area.innerHTML = "";
+        const items = db.filter(i => i.category === (curM + "|" + curS));
+        items.forEach((item, idx) => {
+            const card = document.createElement('div'); card.className = 'step-card';
+            let imgHTML = "";
+            
+            // Image Detection: ဒေတာထဲမှာ ပုံပါလာရင် ပေါ်အောင်လုပ်ပေးခြင်း
+            let imgData = (item.img && item.img.includes("data:image")) ? item.img : 
+                          (item.text && item.text.includes("data:image")) ? item.text : "";
+            
+            if(imgData) {
+                let src = imgData.replace(/["']/g, "").trim();
+                imgHTML = `<div class="img-box">< img src="${src}"></div>`;
+            }
+
+            let txt = (item.text && !item.text.toString().includes("data:image")) ? item.text : "";
+            card.innerHTML = `<b>STEP ${idx+1}</b><p>${txt}</p >${imgHTML}`;
+            area.appendChild(card);
+        });
+    }
+    init();
+</script>
+</body>
+</html>
